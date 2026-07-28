@@ -1,11 +1,55 @@
 let lastQuery = null;
 let autoUpdateInterval = null;
+let lastWeatherData = null;
+let lastTimezone = null;
+let currentUnit = 'C';
 
 const cityInput = document.getElementById('city-input');
+
+const ICON_MAP = {
+  'clear-day': 'clear-day.svg',
+  'clear-night': 'clear-night.svg',
+  'partly-cloudy-day': 'partly-cloudy-day.svg',
+  'partly-cloudy-night': 'partly-cloudy-night.svg',
+  'cloudy': 'cloudy.svg',
+  'rain': 'rain.svg',
+  'snow': 'snow.svg',
+  'wind': 'wind.svg'
+};
+
+function getIconByCondition(iconKey) {
+  return ICON_MAP[iconKey] || 'default.svg';
+}
+
+function celsiusToFahrenheit(celsius) {
+  return celsius * 9 / 5 + 32;
+}
+
+function convertTemp(celsius) {
+  return currentUnit === 'F' ? celsiusToFahrenheit(celsius) : celsius;
+}
 
 function setText(id, text) {
   const el = document.getElementById(id);
   if (el) el.textContent = text;
+}
+
+function renderTemperatures() {
+  if (!lastWeatherData) return;
+  const current = lastWeatherData.currentConditions;
+
+  setText('temperature', Math.round(convertTemp(current.temp)));
+  setText('feels-like', Math.round(convertTemp(current.feelslike)));
+  setText('temp-unit', `°${currentUnit}`);
+  setText('feels-like-unit', `°${currentUnit}`);
+
+  document.querySelectorAll('#forecast-week .forecast-day').forEach(dayEl => {
+    const rawTemp = parseFloat(dayEl.dataset.temp);
+    const tempEl = dayEl.querySelector('.forecast-day__temp');
+    if (tempEl && !Number.isNaN(rawTemp)) {
+      tempEl.textContent = `${Math.round(convertTemp(rawTemp))}°`;
+    }
+  });
 }
 
 function getWeather(query, overrideCityName = null) {
@@ -30,17 +74,14 @@ function getWeather(query, overrideCityName = null) {
       return response.json();
     })
     .then(data => {
+      lastWeatherData = data;
       const current = data.currentConditions;
       const today = data.days[0];
-
-
 
       const displayCityName = overrideCityName || data.resolvedAddress.split(',')[0];
 
       setText('city-name', displayCityName);
-      setText('temperature', Math.round(current.temp));
       setText('weather-condition', current.conditions);
-      setText('feels-like', Math.round(current.feelslike));
 
       setText('day-wind', `${(current.windspeed / 3.6).toFixed(1)} м/с`);
       setText('day-humidity', `${current.humidity}%`);
@@ -50,19 +91,8 @@ function getWeather(query, overrideCityName = null) {
 
       const weatherIcon = document.getElementById('weather-icon');
       if (weatherIcon) {
-        const iconMap = {
-          'clear-day': 'clear-day.svg',
-          'clear-night': 'clear-night.svg',
-          'partly-cloudy-day': 'partly-cloudy-day.svg',
-          'partly-cloudy-night': 'partly-cloudy-night.svg',
-          'cloudy': 'cloudy.svg',
-          'rain': 'rain.svg',
-          'snow': 'snow.svg',
-          'wind': 'wind.svg'
-        };
-        const iconName = iconMap[current.icon] || 'default.svg';
         const img = document.createElement('img');
-        img.src = `images/icons/${iconName}`;
+        img.src = `images/icons/${getIconByCondition(current.icon)}`;
         img.alt = `Погода: ${current.icon || 'неизвестно'}`;
         img.style.width = '40px';
         weatherIcon.innerHTML = '';
@@ -84,15 +114,17 @@ function getWeather(query, overrideCityName = null) {
 
         const dayEl = document.createElement('div');
         dayEl.className = 'forecast-day';
+        dayEl.dataset.temp = day.temp;
         dayEl.innerHTML = `
           <div>${dayName}</div>
           <div style="display:flex;justify-content:center">
             <img style='width:40px;height:40px' src="images/icons/${getIconByCondition(day.icon)}" alt="Погода" />
           </div>
-          <div>${Math.round(day.temp)}°</div>
+          <div class="forecast-day__temp"></div>
         `;
         forecastContainer.appendChild(dayEl);
       });
+      renderTemperatures();
       updateClock(data.timezone);
       console.log(data)
 
@@ -179,12 +211,28 @@ document.getElementById('city-search-btn').addEventListener('click', function ()
   getWeather(query);
 });
 
+// Переключатель °C/°F
+const degreeSwitch = document.getElementById('degree-switch');
+if (degreeSwitch) {
+  degreeSwitch.addEventListener('click', function (e) {
+    const btn = e.target.closest('.degree-switch__btn');
+    if (!btn || btn.classList.contains('active')) return;
+
+    degreeSwitch.querySelectorAll('.degree-switch__btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentUnit = btn.dataset.unit;
+    renderTemperatures();
+  });
+}
+
 // Часы
 function updateClock(cityTimeZone) {
+  if (cityTimeZone) lastTimezone = cityTimeZone;
+  const timeZone = cityTimeZone || lastTimezone;
+
   const now = new Date()
-  const weekDays = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
   const options = {
-    timeZone: cityTimeZone,
+    timeZone,
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
@@ -204,21 +252,6 @@ function updateClock(cityTimeZone) {
 
   // setText('day-time', `${dayName} | ${hours}:${minutes}`);
 }
-
-function getIconByCondition(iconKey) {
-  const iconMap = {
-    'clear-day': 'clear-day.svg',
-    'clear-night': 'clear-night.svg',
-    'partly-cloudy-day': 'partly-cloudy-day.svg',
-    'partly-cloudy-night': 'partly-cloudy-night.svg',
-    'cloudy': 'cloudy.svg',
-    'rain': 'rain.svg',
-    'snow': 'snow.svg',
-    'wind': 'wind.svg'
-  };
-  return iconMap[iconKey] || 'default.svg';
-}
-
 
 function startAutoUpdate() {
   if (autoUpdateInterval) {
