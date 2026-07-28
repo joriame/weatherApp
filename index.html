@@ -19,6 +19,10 @@
           <span id="weather-icon"></span>
           <p id="weather-condition"></p>
         </div>
+        <div class="degree-switch" id="degree-switch">
+          <div class="degree-switch__btn active" data-unit="C">°C</div>
+          <div class="degree-switch__btn" data-unit="F">°F</div>
+        </div>
         <div class="city-search">
           <div class="city-search__wrapper">
             <input
@@ -59,10 +63,10 @@
           </div>
           <div class="degree-today">
             <p class="degree-today__number" id="temperature">27</p>
-            <span class="degree-today__icon">°C</span>
+            <span class="degree-today__icon" id="temp-unit">°C</span>
           </div>
           <div class="feels-like-block" style="margin-bottom: 10px">
-            <p>Ощущается как: <span id="feels-like">--</span>°C</p>
+            <p>Ощущается как: <span id="feels-like">--</span><span id="feels-like-unit">°C</span></p>
           </div>
           <div class="date-today">
             <span class="date-today__month" id="date-month"> </span>
